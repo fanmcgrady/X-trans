@@ -117,7 +117,9 @@
             updateProgress(100, '上传完成！');
 
             // 构建完整下载链接（包含密钥）
-            const fullUrl = window.location.origin + response.download_url + '#' + keyString;
+            // 获取当前页面的基础路径（去掉最后的 /u）
+            const basePath = window.location.href.replace(/\/u(\?.*)?$/, '/');
+            const fullUrl = basePath + response.download_url + '#' + keyString;
             
             // 显示结果
             setTimeout(() => {
