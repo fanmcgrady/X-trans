@@ -4,7 +4,7 @@ X-Trans 安全文件传输系统
 """
 import atexit
 from functools import wraps
-from flask import Flask, request, jsonify, render_template, send_file, session, redirect, url_for
+from flask import Flask, request, jsonify, render_template, send_file, session, redirect
 from apscheduler.schedulers.background import BackgroundScheduler
 import io
 
@@ -35,7 +35,7 @@ def login_required(f):
         if not session.get('logged_in'):
             if request.is_json or request.path.startswith('/api/'):
                 return jsonify({'error': '未授权访问'}), 401
-            return redirect(url_for('login_page'))
+            return redirect('login')
         return f(*args, **kwargs)
     return decorated_function
 
@@ -91,7 +91,7 @@ def download_page(link_id: str):
 def login_page():
     """登录页面"""
     if session.get('logged_in'):
-        return redirect(url_for('logs_page'))
+        return redirect('logs')
     return render_template('login.html')
 
 
@@ -106,7 +106,7 @@ def logs_page():
 def logout():
     """登出"""
     session.clear()
-    return redirect(url_for('index'))
+    return redirect('u')
 
 
 # ==================== API 路由 ====================
