@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Trans | 安全文件传输</title>
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">📤</span>
+                <h1>X-Trans</h1>
+            </div>
+            <p class="tagline">安全加密 · 一次性链接</p>
+        </header>
+
+        <main class="upload-section">
+            <div class="upload-box" id="dropZone">
+                <div class="upload-icon">📁</div>
+                <h2>拖放待上传文件到这里</h2>
+                <p>或点击选择文件</p>
+                <p class="file-hint">支持 ZIP、RAR、7Z 等压缩包（最大 {{ max_size_mb }}MB）</p>
+                <input type="file" id="fileInput" accept=".zip,.rar,.7z,.tar,.tar.gz" hidden>
+            </div>
+
+            <!-- 文件信息 -->
+            <div class="file-info" id="fileInfo" style="display: none;">
+                <div class="file-details">
+                    <span class="file-icon">📦</span>
+                    <div class="file-meta">
+                        <span class="file-name" id="fileName"></span>
+                        <span class="file-size" id="fileSize"></span>
+                    </div>
+                    <button class="btn-remove" id="removeFile">✕</button>
+                </div>
+            </div>
+
+            <!-- 进度条 -->
+            <div class="progress-section" id="progressSection" style="display: none;">
+                <div class="progress-header">
+                    <span id="progressStatus">准备中...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <!-- 上传按钮 -->
+            <button class="btn-upload" id="uploadBtn" disabled>
+                <span class="btn-icon">🔒</span>
+                <span>加密并上传</span>
+            </button>
+
+            <!-- 结果展示 -->
+            <div class="result-section" id="resultSection" style="display: none;">
+                <div class="result-box success">
+                    <div class="result-icon">✅</div>
+                    <h3>上传成功！</h3>
+                    <p class="result-hint">请将以下链接发送给接收者</p>
+                    
+                    <div class="link-box">
+                        <input type="text" id="downloadLink" readonly>
+                        <button class="btn-copy" id="copyBtn">📋 复制</button>
+                    </div>
+                    
+                    <div class="security-info">
+                        <div class="security-item">
+                            <span class="security-icon">🔐</span>
+                            <span>文件已加密，解密密钥在链接中</span>
+                        </div>
+                        <div class="security-item">
+                            <span class="security-icon">⏰</span>
+                            <span>链接有效期：12小时</span>
+                        </div>
+                        <div class="security-item">
+                            <span class="security-icon">1️⃣</span>
+                            <span>下载次数：仅限1次，下载后自动失效</span>
+                        </div>
+                    </div>
+                    
+                    <button class="btn-new" id="newUploadBtn">📁 上传新文件</button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p class="copyright">X-Trans</p>
+        </footer>
+    </div>
+
+    <script src="static/js/crypto.js"></script>
+    <script src="static/js/upload.js"></script>
+</body>
+</html>

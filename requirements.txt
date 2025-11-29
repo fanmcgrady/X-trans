@@ -1,0 +1,9 @@
+# X-Trans 安全文件传输系统
+# Python 3.8+
+
+Flask==3.0.0
+Werkzeug==3.0.1
+python-dotenv==1.0.0
+APScheduler==3.10.4
+jsmin==3.0.1
+

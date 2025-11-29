@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Trans | 下载文件</title>
+    <link rel="stylesheet" href="../static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">📥</span>
+                <h1>X-Trans</h1>
+            </div>
+            <p class="tagline">安全文件下载</p>
+        </header>
+        <main class="download-section">
+            <div class="download-card" id="downloadCard">
+                <div class="card-header">
+                    <span class="file-icon-large">📦</span>
+                    <h2>文件准备就绪</h2>
+                </div>
+                <div class="file-details-card">
+                    <div class="detail-row">
+                        <span class="detail-label">文件名：</span>
+                        <span class="detail-value" id="fileName">{{ filename }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">大小：</span>
+                        <span class="detail-value" id="fileSize">{{ size | filesizeformat if size else '未知' }}</span>
+                    </div>
+                </div>
+                <div class="security-notice">
+                    <div class="notice-icon">⚠️</div>
+                    <div class="notice-text">
+                        <strong>注意：</strong>此链接仅可下载一次，下载后将自动失效
+                    </div>
+                </div>
+                <button class="btn-download" id="downloadBtn">
+                    <span class="btn-icon">🔓</span>
+                    <span>解密并下载</span>
+                </button>
+                <div class="progress-section" id="progressSection" style="display: none;">
+                    <div class="progress-header">
+                        <span id="progressStatus">正在下载...</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="download-complete" id="downloadComplete" style="display: none;">
+                <div class="complete-icon">✅</div>
+                <h2>下载完成！</h2>
+                <p>文件已解密并保存到下载目录</p>
+                <p class="hint">此链接已失效</p>
+            </div>
+            <div class="download-error" id="downloadError" style="display: none;">
+                <div class="error-icon">❌</div>
+                <h2>下载失败</h2>
+                <p id="errorMessage">发生未知错误</p>
+            </div>
+        </main>
+        <footer class="footer">
+            <p class="copyright">X-Trans</p>
+        </footer>
+    </div>
+    <script>
+var _C={l:'{{ link_id }}',f:'{{ filename }}'};
+var _H=function(){var h=window.location.hash.substring(1);if(!h)throw new Error('\u94fe\u63a5\u4e0d\u5b8c\u6574');return h;};
+var _B=function(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});};
+var _D=async function(d,k){var p=JSON.parse(atob(k));var key=await crypto.subtle.importKey('raw',_B(p.k),{name:'AES-GCM'},false,['decrypt']);var iv=_B(p.iv);var r=await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,d);return new Uint8Array(r);};
+var _U=function(p,s){document.getElementById('progressFill').style.width=p+'%';document.getElementById('progressPercent').textContent=p+'%';if(s)document.getElementById('progressStatus').textContent=s;};
+var _X=async function(){
+var b=document.getElementById('downloadBtn');
+var ps=document.getElementById('progressSection');
+var dc=document.getElementById('downloadCard');
+var ok=document.getElementById('downloadComplete');
+var er=document.getElementById('downloadError');
+var em=document.getElementById('errorMessage');
+try{
+var ks=_H();
+b.style.display='none';
+ps.style.display='block';
+_U(0,'\u6b63\u5728\u4e0b\u8f7d\u52a0\u5bc6\u6587\u4ef6...');
+var res=await fetch('../api/download/'+_C.l);
+if(!res.ok){var e=await res.json();throw new Error(e.error||'\u4e0b\u8f7d\u5931\u8d25');}
+var cl=res.headers.get('content-length');
+var t=parseInt(cl,10);
+var ld=0;
+var rd=res.body.getReader();
+var ch=[];
+while(true){var{done,value}=await rd.read();if(done)break;ch.push(value);ld+=value.length;if(t){_U(Math.round((ld/t)*50));}}
+var ed=new Uint8Array(ld);
+var o=0;
+for(var i=0;i<ch.length;i++){ed.set(ch[i],o);o+=ch[i].length;}
+_U(75,'\u6b63\u5728\u89e3\u5bc6\u6587\u4ef6...');
+var dd=await _D(ed,ks);
+_U(100,'\u6b63\u5728\u4fdd\u5b58\u6587\u4ef6...');
+var bl=new Blob([dd]);
+var u=URL.createObjectURL(bl);
+var a=document.createElement('a');
+a.href=u;
+a.download=_C.f;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+URL.revokeObjectURL(u);
+setTimeout(function(){dc.style.display='none';ok.style.display='block';},500);
+}catch(x){dc.style.display='none';er.style.display='block';em.textContent=x.message;}
+};
+document.getElementById('downloadBtn').addEventListener('click',_X);
+if(!window.location.hash||window.location.hash.length<2){document.getElementById('downloadCard').style.display='none';document.getElementById('downloadError').style.display='block';document.getElementById('errorMessage').textContent='\u94fe\u63a5\u4e0d\u5b8c\u6574';}
+    </script>
+</body>
+</html>

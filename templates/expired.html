@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Trans | 链接已失效</title>
+    <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🔗</span>
+                <h1>X-Trans</h1>
+            </div>
+        </header>
+
+        <main class="error-section">
+            <div class="error-card">
+                <div class="error-icon-large">🔗</div>
+                <h2>链接已失效</h2>
+                <p class="error-message">此下载链接已过期或已被使用</p>
+                
+                <div class="error-reasons">
+                    <h3>可能的原因：</h3>
+                    <ul>
+                        <li>文件已被下载（一次性链接）</li>
+                        <li>链接已超过12小时有效期</li>
+                        <li>链接地址不正确</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p class="copyright">X-Trans</p>
+        </footer>
+    </div>
+    <script>
+    if(window.location.pathname.indexOf('/f/')!==-1){
+        document.querySelector('link[rel="stylesheet"]').href='../static/css/style.css';
+    }
+    </script>
+</body>
+</html>

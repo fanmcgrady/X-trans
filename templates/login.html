@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Trans | 登录</title>
+    <link rel="stylesheet" href="static/css/style.css">
+    <style>
+        .login-container {
+            max-width: 400px;
+        }
+        
+        .login-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 40px 30px;
+            box-shadow: var(--shadow-md);
+            text-align: center;
+        }
+        
+        .login-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        
+        .login-card h2 {
+            margin-bottom: 8px;
+            color: var(--text-primary);
+        }
+        
+        .login-hint {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 30px;
+        }
+        
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .password-input {
+            padding: 14px 16px;
+            font-family: var(--font-mono);
+            font-size: 1rem;
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            text-align: center;
+            letter-spacing: 2px;
+            transition: border-color 0.2s ease;
+        }
+        
+        .password-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+        
+        .password-input::placeholder {
+            letter-spacing: normal;
+            color: var(--text-dim);
+        }
+        
+        .btn-login {
+            padding: 14px 28px;
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 600;
+            background: var(--primary-color);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-login:hover {
+            background: var(--primary-dark);
+        }
+        
+        .btn-login:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .error-msg {
+            color: var(--error-color);
+            font-size: 0.9rem;
+            margin-top: 10px;
+            display: none;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+        
+        .back-link:hover {
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="container login-container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🔒</span>
+                <h1>X-Trans</h1>
+            </div>
+        </header>
+
+        <main>
+            <div class="login-card">
+                <div class="login-icon">🔐</div>
+                <h2>访问日志</h2>
+                <p class="login-hint">请输入管理口令</p>
+                
+                <form class="login-form" id="loginForm">
+                    <input type="password" 
+                           class="password-input" 
+                           id="password" 
+                           placeholder="输入口令"
+                           autocomplete="off"
+                           required>
+                    <button type="submit" class="btn-login" id="loginBtn">
+                        进入
+                    </button>
+                </form>
+                
+                <p class="error-msg" id="errorMsg">口令错误</p>
+                
+                <a href="u" class="back-link">← 返回上传页面</a>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p class="copyright">X-Trans</p>
+        </footer>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const passwordInput = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const errorMsg = document.getElementById('errorMsg');
+        
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const password = passwordInput.value.trim();
+            if (!password) return;
+            
+            loginBtn.disabled = true;
+            loginBtn.textContent = '验证中...';
+            errorMsg.style.display = 'none';
+            
+            try {
+                const response = await fetch('api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    window.location.href = 'logs';
+                } else {
+                    errorMsg.textContent = data.error || '口令错误';
+                    errorMsg.style.display = 'block';
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                }
+            } catch (e) {
+                errorMsg.textContent = '网络错误，请重试';
+                errorMsg.style.display = 'block';
+            }
+            
+            loginBtn.disabled = false;
+            loginBtn.textContent = '进入';
+        });
+        
+        // 自动聚焦密码输入框
+        passwordInput.focus();
+    </script>
+</body>
+</html>
+
