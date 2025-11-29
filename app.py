@@ -72,7 +72,7 @@ def download_page(link_id: str):
     """下载页面"""
     file_info = storage.get_file_info(link_id)
     if not file_info:
-        return render_template('expired.html'), 404
+        return render_template('expired.html', base_path='../'), 404
     
     html_content = render_template(
         'download.html',
@@ -239,7 +239,11 @@ def too_large(e):
 
 @app.errorhandler(404)
 def not_found(e):
-    return render_template('expired.html'), 404
+    # 根据请求路径深度计算 base_path
+    path = request.path.strip('/')
+    depth = path.count('/') if path else 0
+    base_path = '../' * depth if depth > 0 else ''
+    return render_template('expired.html', base_path=base_path), 404
 
 
 # ==================== 启动 ====================
