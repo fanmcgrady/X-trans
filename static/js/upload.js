@@ -175,18 +175,26 @@
         });
     }
 
-    // 复制链接
+    // 复制链接（带说明信息）
     async function copyLink() {
+        const copyText = `链接有效期：12小时
+下载次数：仅限1次，下载后自动失效
+下载链接：${downloadLink.value}`;
+        
         try {
-            await navigator.clipboard.writeText(downloadLink.value);
+            await navigator.clipboard.writeText(copyText);
             copyBtn.textContent = '✅ 已复制';
             setTimeout(() => {
                 copyBtn.textContent = '📋 复制';
             }, 2000);
         } catch (e) {
-            // 降级方案
-            downloadLink.select();
+            // 降级方案：创建临时文本区域
+            const textarea = document.createElement('textarea');
+            textarea.value = copyText;
+            document.body.appendChild(textarea);
+            textarea.select();
             document.execCommand('copy');
+            document.body.removeChild(textarea);
             copyBtn.textContent = '✅ 已复制';
             setTimeout(() => {
                 copyBtn.textContent = '📋 复制';
