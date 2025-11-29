@@ -343,7 +343,7 @@
             try {
                 const response = await fetch('api/logs/stats');
                 if (response.status === 401) {
-                    window.location.href = 'login';
+                    window.location.href = './login';
                     return;
                 }
                 const data = await response.json();
@@ -425,7 +425,7 @@
             try {
                 const response = await fetch('api/logs/files?page=' + page);
                 if (response.status === 401) {
-                    window.location.href = 'login';
+                    window.location.href = './login';
                     return;
                 }
                 const files = await response.json();
