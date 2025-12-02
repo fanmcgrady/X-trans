@@ -22,17 +22,26 @@ echo "✓ 代码更新完成"
 echo ""
 echo "[2/2] 正在重启服务..."
 
-# 停止现有进程
-pkill -f "python app.py" 2>/dev/null
-sleep 1
+# 停止占用 5000 端口的进程
+PID=$(lsof -ti:5000 2>/dev/null)
+if [ -n "$PID" ]; then
+    echo "正在停止端口 5000 上的进程 (PID: $PID)..."
+    kill $PID 2>/dev/null
+    sleep 2
+    # 如果还没停止，强制杀死
+    if lsof -ti:5000 > /dev/null 2>&1; then
+        kill -9 $(lsof -ti:5000) 2>/dev/null
+        sleep 1
+    fi
+fi
 
 # 启动新进程
 nohup python app.py > /tmp/xtrans.log 2>&1 &
 
 sleep 2
 
-# 检查是否启动成功
-if pgrep -f "python app.py" > /dev/null; then
+# 检查是否启动成功（端口 5000 是否被监听）
+if lsof -ti:5000 > /dev/null 2>&1; then
     echo "✓ 服务已重启成功"
     echo ""
     echo "日志文件: /tmp/xtrans.log"
