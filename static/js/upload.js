@@ -19,7 +19,8 @@
     const progressPercent = document.getElementById('progressPercent');
     const resultSection = document.getElementById('resultSection');
     const downloadLink = document.getElementById('downloadLink');
-    const copyBtn = document.getElementById('copyBtn');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+    const copyFullBtn = document.getElementById('copyFullBtn');
     const newUploadBtn = document.getElementById('newUploadBtn');
 
     // 当前选择的文件
@@ -175,31 +176,35 @@
         });
     }
 
-    // 复制链接（带说明信息）
-    async function copyLink() {
-        const copyText = `链接有效期：12小时
-下载次数：仅限1次，下载后自动失效
-下载链接：${downloadLink.value}`;
-        
+    // 复制到剪贴板
+    async function copyToClipboard(text, btn, originalText) {
         try {
-            await navigator.clipboard.writeText(copyText);
-            copyBtn.textContent = '✅ 已复制';
-            setTimeout(() => {
-                copyBtn.textContent = '📋 复制';
-            }, 2000);
+            await navigator.clipboard.writeText(text);
+            btn.textContent = '✅ 已复制';
+            setTimeout(() => { btn.textContent = originalText; }, 2000);
         } catch (e) {
-            // 降级方案：创建临时文本区域
             const textarea = document.createElement('textarea');
-            textarea.value = copyText;
+            textarea.value = text;
             document.body.appendChild(textarea);
             textarea.select();
             document.execCommand('copy');
             document.body.removeChild(textarea);
-            copyBtn.textContent = '✅ 已复制';
-            setTimeout(() => {
-                copyBtn.textContent = '📋 复制';
-            }, 2000);
+            btn.textContent = '✅ 已复制';
+            setTimeout(() => { btn.textContent = originalText; }, 2000);
         }
+    }
+
+    // 只复制链接
+    function copyLinkOnly() {
+        copyToClipboard(downloadLink.value, copyLinkBtn, '📋 复制链接');
+    }
+
+    // 复制带说明的完整信息
+    function copyLinkFull() {
+        const copyText = `链接有效期：12小时
+下载次数：仅限1次，下载后自动失效
+下载链接：${downloadLink.value}`;
+        copyToClipboard(copyText, copyFullBtn, '📝 复制含说明');
     }
 
     // 事件绑定
@@ -248,7 +253,8 @@
     uploadBtn.addEventListener('click', uploadFile);
 
     // 复制按钮
-    copyBtn.addEventListener('click', copyLink);
+    copyLinkBtn.addEventListener('click', copyLinkOnly);
+    copyFullBtn.addEventListener('click', copyLinkFull);
 
     // 新上传按钮
     newUploadBtn.addEventListener('click', resetPage);

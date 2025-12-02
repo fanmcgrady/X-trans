@@ -55,7 +55,7 @@
                 <div class="complete-icon">✅</div>
                 <h2>下载完成！</h2>
                 <p>文件已解密并保存到下载目录</p>
-                <p class="hint">此链接已失效</p>
+                <p class="hint">此链接已失效，文件已从服务器永久删除</p>
             </div>
             <div class="download-error" id="downloadError" style="display: none;">
                 <div class="error-icon">❌</div>
@@ -64,14 +64,16 @@
             </div>
         </main>
         <footer class="footer">
-            <p class="copyright">X-Trans</p>
+            <p class="copyright" id="quoteText"></p>
         </footer>
     </div>
+    <script src="../static/js/quotes.js"></script>
     <script>
 var _C={l:'{{ link_id }}',f:'{{ filename }}'};
 var _H=function(){var h=window.location.hash.substring(1);if(!h)throw new Error('\u94fe\u63a5\u4e0d\u5b8c\u6574');return h;};
 var _B=function(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});};
-var _D=async function(d,k){var p=JSON.parse(atob(k));var key=await crypto.subtle.importKey('raw',_B(p.k),{name:'AES-GCM'},false,['decrypt']);var iv=_B(p.iv);var r=await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,d);return new Uint8Array(r);};
+var _K=async function(s){var km=await crypto.subtle.importKey('raw',s,'HKDF',false,['deriveBits']);var db=await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array([88,84,82,65,78,83]),info:new Uint8Array([49])},km,224);var dv=new Uint8Array(db);var key=await crypto.subtle.importKey('raw',dv.slice(0,16),{name:'AES-GCM'},false,['decrypt']);return{key:key,iv:dv.slice(16,28)};};
+var _D=async function(d,k){var s=_B(k);var{key,iv}=await _K(s);var r=await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,d);return new Uint8Array(r);};
 var _U=function(p,s){document.getElementById('progressFill').style.width=p+'%';document.getElementById('progressPercent').textContent=p+'%';if(s)document.getElementById('progressStatus').textContent=s;};
 var _X=async function(){
 var b=document.getElementById('downloadBtn');

@@ -41,8 +41,8 @@ class FileStorage:
         self.upload_folder = config.UPLOAD_FOLDER
     
     def generate_link_id(self) -> str:
-        """生成唯一链接ID"""
-        return uuid.uuid4().hex
+        """生成唯一链接ID（12字符）"""
+        return uuid.uuid4().hex[:12]
     
     def save_file(self, file_data: bytes, original_filename: str, 
                   upload_ip: str = None) -> Dict[str, str]:

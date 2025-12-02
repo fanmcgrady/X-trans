@@ -1,33 +1,10 @@
 /**
  * X-Trans 前端加密模块
- * 使用 Web Crypto API 实现 AES-256-GCM 加密
+ * 使用 AES-128-GCM + HKDF 密钥派生
  */
 
 const XCrypto = (function() {
     'use strict';
-
-    // 生成随机密钥
-    async function generateKey() {
-        return await crypto.subtle.generateKey(
-            {
-                name: 'AES-GCM',
-                length: 256
-            },
-            true,  // 可导出
-            ['encrypt', 'decrypt']
-        );
-    }
-
-    // 生成随机 IV
-    function generateIV() {
-        return crypto.getRandomValues(new Uint8Array(12));
-    }
-
-    // 导出密钥为 Base64 URL 安全格式
-    async function exportKey(key) {
-        const exported = await crypto.subtle.exportKey('raw', key);
-        return base64UrlEncode(new Uint8Array(exported));
-    }
 
     // Base64 URL 编码
     function base64UrlEncode(uint8Array) {
@@ -41,37 +18,59 @@ const XCrypto = (function() {
             .replace(/=+$/, '');
     }
 
+    // 从种子派生密钥和 IV（使用 HKDF）
+    async function deriveKeyAndIV(seed) {
+        // 导入种子作为 HKDF 输入
+        const keyMaterial = await crypto.subtle.importKey(
+            'raw', seed, 'HKDF', false, ['deriveBits']
+        );
+        
+        // 派生 28 字节：16 字节密钥 + 12 字节 IV
+        const derived = await crypto.subtle.deriveBits(
+            {
+                name: 'HKDF',
+                hash: 'SHA-256',
+                salt: new Uint8Array([88, 84, 82, 65, 78, 83]), // "XTRANS"
+                info: new Uint8Array([49]) // "1"
+            },
+            keyMaterial,
+            224 // 28 * 8 bits
+        );
+        
+        const derivedBytes = new Uint8Array(derived);
+        const keyBytes = derivedBytes.slice(0, 16);  // AES-128
+        const iv = derivedBytes.slice(16, 28);       // 12 bytes IV
+        
+        // 导入 AES 密钥
+        const key = await crypto.subtle.importKey(
+            'raw', keyBytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']
+        );
+        
+        return { key, iv };
+    }
+
     // 加密文件
     async function encryptFile(fileData, onProgress) {
         try {
-            // 生成密钥和 IV
-            const key = await generateKey();
-            const iv = generateIV();
-
+            // 生成 15 字节随机种子 (= 20 字符 Base64URL)
+            const seed = crypto.getRandomValues(new Uint8Array(15));
+            
             if (onProgress) onProgress(10, '生成加密密钥...');
+
+            // 派生密钥和 IV
+            const { key, iv } = await deriveKeyAndIV(seed);
 
             // 加密
             const encryptedData = await crypto.subtle.encrypt(
-                {
-                    name: 'AES-GCM',
-                    iv: iv
-                },
+                { name: 'AES-GCM', iv: iv },
                 key,
                 fileData
             );
 
             if (onProgress) onProgress(80, '加密完成...');
 
-            // 导出密钥
-            const exportedKey = await exportKey(key);
-            const exportedIV = base64UrlEncode(iv);
-
-            // 构建密钥字符串（用于 URL fragment）
-            const keyData = {
-                k: exportedKey,
-                iv: exportedIV
-            };
-            const keyString = btoa(JSON.stringify(keyData));
+            // 编码种子 (20 字符)
+            const keyString = base64UrlEncode(seed);
 
             if (onProgress) onProgress(100, '准备上传...');
 
@@ -85,50 +84,8 @@ const XCrypto = (function() {
         }
     }
 
-    // 解密文件（用于测试）
-    async function decryptFile(encryptedData, keyString) {
-        try {
-            // 解析密钥数据
-            const keyData = JSON.parse(atob(keyString));
-            
-            // 导入密钥
-            const key = await crypto.subtle.importKey(
-                'raw',
-                base64UrlDecode(keyData.k),
-                { name: 'AES-GCM' },
-                false,
-                ['decrypt']
-            );
-            
-            // 解析 IV
-            const iv = base64UrlDecode(keyData.iv);
-            
-            // 解密
-            const decrypted = await crypto.subtle.decrypt(
-                { name: 'AES-GCM', iv: iv },
-                key,
-                encryptedData
-            );
-            
-            return new Uint8Array(decrypted);
-        } catch (e) {
-            console.error('Decryption error:', e);
-            throw new Error('解密失败');
-        }
-    }
-
-    // Base64 URL 解码
-    function base64UrlDecode(str) {
-        str = str.replace(/-/g, '+').replace(/_/g, '/');
-        while (str.length % 4) str += '=';
-        return Uint8Array.from(atob(str), c => c.charCodeAt(0));
-    }
-
-    // 公开 API
     return {
         encryptFile: encryptFile,
-        decryptFile: decryptFile,
-        generateKey: generateKey
+        deriveKeyAndIV: deriveKeyAndIV
     };
 })();
-

@@ -63,7 +63,8 @@
                     
                     <div class="link-box">
                         <input type="text" id="downloadLink" readonly>
-                        <button class="btn-copy" id="copyBtn">📋 复制</button>
+                        <button class="btn-copy" id="copyLinkBtn">📋 复制链接</button>
+                        <button class="btn-copy" id="copyFullBtn">📝 复制含说明</button>
                     </div>
                     
                     <div class="security-info">
@@ -87,11 +88,12 @@
         </main>
 
         <footer class="footer">
-            <p class="copyright">X-Trans</p>
+            <p class="copyright" id="quoteText"></p>
         </footer>
     </div>
 
     <script src="static/js/crypto.js"></script>
     <script src="static/js/upload.js"></script>
+    <script src="static/js/quotes.js"></script>
 </body>
 </html>
