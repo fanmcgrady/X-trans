@@ -25,6 +25,10 @@ CLEANUP_INTERVAL_MINUTES = 30  # 清理过期文件的间隔
 # 数据库配置
 DATABASE_PATH = BASE_DIR / "xtrans.db"
 
-# 确保上传目录存在
+# 网店文件目录（管理员预置 ZIP 文件）
+STORE_FOLDER = BASE_DIR / "store"
+
+# 确保目录存在
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+STORE_FOLDER.mkdir(parents=True, exist_ok=True)
 

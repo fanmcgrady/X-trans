@@ -3,13 +3,17 @@ X-Trans 安全文件传输系统
 主应用
 """
 import atexit
+import os
+import uuid
+from datetime import datetime, timedelta
 from functools import wraps
+from pathlib import Path
 from flask import Flask, request, jsonify, render_template, send_file, session, redirect
 from apscheduler.schedulers.background import BackgroundScheduler
 import io
 
 import config
-from utils.storage import storage
+from utils.storage import storage, get_ip_location
 from utils.database import db
 from utils.obfuscator import obfuscator
 
@@ -41,10 +45,13 @@ def login_required(f):
 
 
 def cleanup_expired_files():
-    """定期清理过期文件"""
+    """定期清理过期文件（闪传 + 网店链接）"""
     count = storage.cleanup_expired()
     if count > 0:
-        print(f"[Cleanup] 清理了 {count} 个过期文件")
+        print(f"[Cleanup] 清理了 {count} 个过期闪传文件")
+    shop_count = db.mark_expired_shop_links()
+    if shop_count > 0:
+        print(f"[Cleanup] 标记了 {shop_count} 个过期网店链接")
 
 
 # 设置定时清理任务
@@ -100,6 +107,13 @@ def login_page():
 def logs_page():
     """日志页面"""
     return render_template('logs.html')
+
+
+@app.route('/shop')
+@login_required
+def shop_page():
+    """网店管理页面"""
+    return render_template('shop.html')
 
 
 @app.route('/logout')
@@ -230,6 +244,192 @@ def api_logs_delete(link_id: str):
     return jsonify({'success': True})
 
 
+# ==================== 网店页面路由 ====================
+
+@app.route('/d/<link_id>')
+def shop_download_page(link_id: str):
+    """网店文件下载页面（公开）"""
+    link = db.get_shop_link(link_id)
+    if not link:
+        return render_template('expired.html', base_path='../'), 404
+
+    if link['status'] != 'active':
+        return render_template('expired.html', base_path='../'), 404
+
+    expire_time = datetime.fromisoformat(link['expire_time'])
+    if datetime.now() > expire_time:
+        db.update_shop_link_status(link_id, 'expired')
+        return render_template('expired.html', base_path='../'), 404
+
+    if link['download_count'] >= link['max_downloads']:
+        db.update_shop_link_status(link_id, 'exhausted')
+        return render_template('expired.html', base_path='../'), 404
+
+    return render_template(
+        'shop_download.html',
+        link_id=link_id,
+        product_name=link['product_name'],
+        file_size=link['file_size'],
+        expire_time=link['expire_time'],
+        download_count=link['download_count'],
+        max_downloads=link['max_downloads'],
+    )
+
+
+# ==================== 网店 API ====================
+
+@app.route('/api/shop/stats')
+@login_required
+def api_shop_stats():
+    """网店统计"""
+    return jsonify(db.get_shop_statistics())
+
+
+@app.route('/api/shop/products', methods=['GET'])
+@login_required
+def api_shop_products():
+    """获取商品列表"""
+    return jsonify(db.get_all_shop_products())
+
+
+@app.route('/api/shop/products/scan', methods=['POST'])
+@login_required
+def api_shop_scan():
+    """扫描 store 目录，自动注册新 ZIP 文件为商品"""
+    store_folder = config.STORE_FOLDER
+    added = []
+    skipped = []
+
+    for root, dirs, files in os.walk(store_folder):
+        for filename in files:
+            if not filename.lower().endswith(('.zip', '.rar', '.7z', '.tar.gz', '.tar')):
+                continue
+            full_path = Path(root) / filename
+            rel_path = str(full_path.relative_to(store_folder))
+            existing = db.get_shop_product_by_path(rel_path)
+            if existing:
+                skipped.append(rel_path)
+                continue
+            file_size = full_path.stat().st_size
+            name = full_path.stem
+            db.create_shop_product(name=name, file_path=rel_path, file_size=file_size)
+            added.append(rel_path)
+
+    return jsonify({'added': added, 'skipped': skipped})
+
+
+@app.route('/api/shop/products/<int:product_id>', methods=['DELETE'])
+@login_required
+def api_shop_delete_product(product_id: int):
+    """删除商品"""
+    db.delete_shop_product(product_id)
+    return jsonify({'success': True})
+
+
+@app.route('/api/shop/links', methods=['GET'])
+@login_required
+def api_shop_links():
+    """获取链接列表"""
+    page = request.args.get('page', 1, type=int)
+    limit = 20
+    offset = (page - 1) * limit
+    links = db.get_all_shop_links(limit=limit, offset=offset)
+    return jsonify(links)
+
+
+@app.route('/api/shop/links', methods=['POST'])
+@login_required
+def api_shop_create_link():
+    """创建下载链接"""
+    data = request.get_json()
+    product_id = data.get('product_id')
+    expire_hours = int(data.get('expire_hours', 24))
+    max_downloads = int(data.get('max_downloads', 1))
+    note = data.get('note', '').strip() or None
+
+    if not product_id:
+        return jsonify({'error': '缺少商品ID'}), 400
+
+    product = db.get_shop_product(product_id)
+    if not product or product['status'] != 'active':
+        return jsonify({'error': '商品不存在'}), 404
+
+    link_id = uuid.uuid4().hex[:12]
+    expire_time = (datetime.now() + timedelta(hours=expire_hours)).isoformat()
+    db.create_shop_link(
+        link_id=link_id,
+        product_id=product_id,
+        expire_time=expire_time,
+        max_downloads=max_downloads,
+        note=note,
+    )
+    download_url = f"d/{link_id}"
+    return jsonify({'success': True, 'link_id': link_id, 'download_url': download_url,
+                    'expire_time': expire_time})
+
+
+@app.route('/api/shop/links/<link_id>', methods=['DELETE'])
+@login_required
+def api_shop_delete_link(link_id: str):
+    """删除链接"""
+    db.delete_shop_link(link_id)
+    return jsonify({'success': True})
+
+
+@app.route('/api/shop/logs', methods=['GET'])
+@login_required
+def api_shop_logs():
+    """获取下载日志"""
+    page = request.args.get('page', 1, type=int)
+    limit = 20
+    offset = (page - 1) * limit
+    logs = db.get_shop_download_logs(limit=limit, offset=offset)
+    return jsonify(logs)
+
+
+@app.route('/api/shop/download/<link_id>')
+def api_shop_download(link_id: str):
+    """网店文件下载（公开）"""
+    link = db.get_shop_link(link_id)
+    if not link:
+        return jsonify({'error': '链接无效或已过期'}), 404
+
+    if link['status'] != 'active':
+        return jsonify({'error': '链接无效或已过期'}), 404
+
+    expire_time = datetime.fromisoformat(link['expire_time'])
+    if datetime.now() > expire_time:
+        db.update_shop_link_status(link_id, 'expired')
+        return jsonify({'error': '链接已过期'}), 404
+
+    if link['download_count'] >= link['max_downloads']:
+        db.update_shop_link_status(link_id, 'exhausted')
+        return jsonify({'error': '下载次数已用完'}), 404
+
+    file_path = config.STORE_FOLDER / link['file_path']
+    if not file_path.exists():
+        return jsonify({'error': '文件不存在，请联系管理员'}), 404
+
+    client_ip = get_client_ip()
+    download_location = get_ip_location(client_ip)
+
+    db.update_shop_link_download(link_id)
+    db.add_shop_download_log(
+        link_id=link_id,
+        product_id=link['product_id'],
+        product_name=link['product_name'],
+        download_ip=client_ip,
+        download_location=download_location,
+    )
+
+    return send_file(
+        file_path,
+        mimetype='application/octet-stream',
+        as_attachment=True,
+        download_name=file_path.name,
+    )
+
+
 # ==================== 错误处理 ====================
 
 @app.errorhandler(413)
@@ -253,9 +453,13 @@ if __name__ == '__main__':
 ╔══════════════════════════════════════════════════════════════╗
 ║                    X-Trans 安全文件传输系统                    ║
 ╠══════════════════════════════════════════════════════════════╣
-║  📤 上传页面: /u                                              ║
-║  📥 下载链接: /f/{{id}}                                        ║
-║  📊 日志页面: /logs                                           ║
+║  📤 闪传上传: /u                                              ║
+║  📥 闪传下载: /f/{{id}}                                        ║
+║  📊 闪传日志: /logs                                           ║
+╠══════════════════════════════════════════════════════════════╣
+║  🛒 网店管理: /shop                                           ║
+║  📦 文件目录: store/                                          ║
+║  🔗 网店下载: /d/{{id}}                                        ║
 ╚══════════════════════════════════════════════════════════════╝
     """)
     app.run(host='0.0.0.0', port=5000, debug=True)

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Trans | 文件下载</title>
+    <link rel="stylesheet" href="../static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">🛒</span>
+                <h1>X-Trans</h1>
+            </div>
+            <p class="tagline">文件下载</p>
+        </header>
+
+        <main class="download-section">
+            <div class="download-card" id="downloadCard">
+                <div class="card-header">
+                    <span class="file-icon-large">📦</span>
+                    <h2>文件准备就绪</h2>
+                </div>
+                <div class="file-details-card">
+                    <div class="detail-row">
+                        <span class="detail-label">商品名称：</span>
+                        <span class="detail-value">{{ product_name }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">文件大小：</span>
+                        <span class="detail-value" id="fileSize">{{ file_size | filesizeformat if file_size else '未知' }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">链接有效期至：</span>
+                        <span class="detail-value" id="expireTime">{{ expire_time }}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">剩余下载次数：</span>
+                        <span class="detail-value">{{ max_downloads - download_count }}</span>
+                    </div>
+                </div>
+                <div class="security-notice">
+                    <div class="notice-icon">ℹ️</div>
+                    <div class="notice-text">
+                        <strong>提示：</strong>下载次数有限，链接过期或次数用完后将自动失效
+                    </div>
+                </div>
+                <button class="btn-download" id="downloadBtn" onclick="startDownload()">
+                    <span class="btn-icon">⬇️</span>
+                    <span>立即下载</span>
+                </button>
+                <div class="progress-section" id="progressSection" style="display:none;">
+                    <div class="progress-header">
+                        <span id="progressStatus">正在下载...</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="download-complete" id="downloadComplete" style="display:none;">
+                <div class="complete-icon">✅</div>
+                <h2>下载完成！</h2>
+                <p>文件已保存到下载目录</p>
+            </div>
+
+            <div class="download-error" id="downloadError" style="display:none;">
+                <div class="error-icon">❌</div>
+                <h2>下载失败</h2>
+                <p id="errorMessage">发生未知错误</p>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p class="copyright" id="quoteText"></p>
+        </footer>
+    </div>
+
+    <script src="../static/js/quotes.js"></script>
+    <script>
+        var LINK_ID = '{{ link_id }}';
+
+        function formatTime(isoStr) {
+            try {
+                var d = new Date(isoStr);
+                return d.toLocaleString('zh-CN');
+            } catch(e) { return isoStr; }
+        }
+
+        document.getElementById('expireTime').textContent = formatTime('{{ expire_time }}');
+
+        async function startDownload() {
+            var btn = document.getElementById('downloadBtn');
+            var ps = document.getElementById('progressSection');
+            var card = document.getElementById('downloadCard');
+            var ok = document.getElementById('downloadComplete');
+            var er = document.getElementById('downloadError');
+            var em = document.getElementById('errorMessage');
+
+            btn.disabled = true;
+            btn.style.opacity = '0.6';
+            ps.style.display = 'block';
+
+            var fill = document.getElementById('progressFill');
+            var pct = document.getElementById('progressPercent');
+            var status = document.getElementById('progressStatus');
+
+            function setProgress(p, s) {
+                fill.style.width = p + '%';
+                pct.textContent = p + '%';
+                if (s) status.textContent = s;
+            }
+
+            try {
+                setProgress(10, '正在请求文件...');
+                var res = await fetch('../api/shop/download/' + LINK_ID);
+                if (!res.ok) {
+                    var errData = await res.json();
+                    throw new Error(errData.error || '下载失败');
+                }
+
+                var contentLength = res.headers.get('content-length');
+                var total = contentLength ? parseInt(contentLength, 10) : 0;
+                var loaded = 0;
+                var reader = res.body.getReader();
+                var chunks = [];
+
+                setProgress(20, '正在下载...');
+                while (true) {
+                    var result = await reader.read();
+                    if (result.done) break;
+                    chunks.push(result.value);
+                    loaded += result.value.length;
+                    if (total) {
+                        var p = Math.round(20 + (loaded / total) * 75);
+                        setProgress(p, '正在下载... ' + Math.round(loaded / 1024) + ' KB');
+                    }
+                }
+
+                setProgress(95, '正在保存文件...');
+                var blob = new Blob(chunks);
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                var cdHeader = res.headers.get('content-disposition') || '';
+                var nameMatch = cdHeader.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                var filename = nameMatch ? nameMatch[1].replace(/['"]/g, '') : 'download.zip';
+                a.download = decodeURIComponent(filename);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                setProgress(100, '完成');
+                setTimeout(function() {
+                    card.style.display = 'none';
+                    ok.style.display = 'block';
+                }, 600);
+
+            } catch(e) {
+                card.style.display = 'none';
+                er.style.display = 'block';
+                em.textContent = e.message;
+            }
+        }
+    </script>
+</body>
+</html>
